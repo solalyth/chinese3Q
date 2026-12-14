@@ -3,18 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Chinese 3Q - 中国語単語カード</title>
+  <title>中国語単語カード</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <main class="app">
     <header class="header">
+      <div class="top-bar">
+        <div class="deck-switch" role="tablist" aria-label="単語リスト">
+          <button
+            id="deck-9th"
+            class="deck-btn is-active"
+            role="tab"
+            aria-selected="true"
+            data-deck="9th"
+            type="button"
+          >
+            9th
+          </button>
+          <button
+            id="deck-3q"
+            class="deck-btn"
+            role="tab"
+            aria-selected="false"
+            data-deck="3q"
+            type="button"
+          >
+            3q
+          </button>
+        </div>
+        <div class="status-actions">
+          <button id="theme-btn" class="icon-btn" type="button" title="ダークモード切替" aria-label="ダークモード切替">
+            🌙
+          </button>
+          <button id="reset-btn" class="reset-btn" type="button" title="学習履歴をリセット">
+            リセット
+          </button>
+        </div>
+      </div>
       <div class="mode-switch" role="tablist" aria-label="出題方向">
         <button
           id="mode-pinyin"
@@ -39,14 +71,6 @@
       </div>
       <div class="status-bar">
         <span id="status-text" class="status-text">読み込み中...</span>
-        <div class="status-actions">
-          <button id="theme-btn" class="icon-btn" type="button" title="ダークモード切替" aria-label="ダークモード切替">
-            🌙
-          </button>
-          <button id="reset-btn" class="reset-btn" type="button" title="学習履歴をリセット">
-            リセット
-          </button>
-        </div>
       </div>
       <div class="progress-bar" role="progressbar" aria-label="学習の進捗">
         <div id="progress-mastered" class="progress-seg progress-mastered"></div>
@@ -107,6 +131,6 @@
     </footer>
   </main>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

@@ -1,14 +1,26 @@
 (() => {
   const STORAGE_KEY = "chinese3Q_deck_v2";
+  const DECK_KEY = "chinese3Q_selected_deck_v1";
   const MODE_KEY = "chinese3Q_mode_v1";
   const THEME_KEY = "chinese3Q_theme_v1";
+
+  const DECK_FILES = {
+    "9th": "./9th.json",
+    "3q": "./3q.json",
+  };
+  const DEFAULT_DECK = "9th";
 
   // デック設定（割合などはここを変更）
   const MASTER_OK_COUNT = 3; // OK をこの回数達成したら二度と出題しない
   const NEW_CARD_RATIO = 0.25; // 未出題が残っているときに未出題を出す割合 (1/4)
 
+  const savedDeck = localStorage.getItem(DECK_KEY);
+  const initialDeckId = savedDeck && DECK_FILES[savedDeck] ? savedDeck : DEFAULT_DECK;
+
   const state = {
     words: [],
+    wordCache: {},
+    deckId: initialDeckId,
     mode: localStorage.getItem(MODE_KEY) || "pinyin-to-hanzi",
     deck: loadDeck(),
     currentIndex: null,
@@ -17,6 +29,7 @@
   };
 
   const els = {
+    deckBtns: document.querySelectorAll(".deck-btn"),
     modeBtns: document.querySelectorAll(".mode-btn"),
     statusText: document.getElementById("status-text"),
     progressMastered: document.getElementById("progress-mastered"),
@@ -41,7 +54,28 @@
   function loadDeck() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return {};
+
+      // 旧バージョン (単語リスト単一時代) のキーを 3q に移行
+      const migrated = {};
+      let changed = false;
+      Object.entries(parsed).forEach(([key, val]) => {
+        const hasDeckPrefix = Object.keys(DECK_FILES).some((id) =>
+          key.startsWith(`${id}:`)
+        );
+        if (hasDeckPrefix) {
+          migrated[key] = val;
+        } else {
+          migrated[`3q:${key}`] = val;
+          changed = true;
+        }
+      });
+      if (changed) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      }
+      return migrated;
     } catch {
       return {};
     }
@@ -55,12 +89,12 @@
     }
   }
 
-  function cardKey(mode, word) {
-    return `${mode}:${word.hanzi}:${word.pinyin}`;
+  function cardKey(deckId, mode, word) {
+    return `${deckId}:${mode}:${word.hanzi}:${word.pinyin}`;
   }
 
   function getCardState(word) {
-    const entry = state.deck[cardKey(state.mode, word)];
+    const entry = state.deck[cardKey(state.deckId, state.mode, word)];
     if (!entry) {
       return { seen: false, okCount: 0, dueAt: 0 };
     }
@@ -265,7 +299,7 @@
   function recordResult(isOk) {
     if (state.currentIndex === null || !state.isFlipped) return;
     const word = state.words[state.currentIndex];
-    const key = cardKey(state.mode, word);
+    const key = cardKey(state.deckId, state.mode, word);
     const prev = getCardState(word);
 
     const nextOkCount = isOk ? prev.okCount + 1 : prev.okCount;
@@ -274,23 +308,64 @@
     state.deck[key] = {
       seen: true,
       okCount: nextOkCount,
-      dueAt: nextOkCount >= MASTER_OK_COUNT ? Infinity : Date.now() + delayMin * 60 * 1000,
+      dueAt: nextOkCount >= MASTER_OK_COUNT ? 0 : Date.now() + delayMin * 60 * 1000,
     };
 
     saveDeck();
     pickNextCard();
   }
 
-  function setMode(mode) {
-    state.mode = mode;
-    localStorage.setItem(MODE_KEY, mode);
+  function updateModeButtons() {
     els.modeBtns.forEach((btn) => {
-      const active = btn.dataset.mode === mode;
+      const active = btn.dataset.mode === state.mode;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     });
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    localStorage.setItem(MODE_KEY, mode);
+    updateModeButtons();
     state.currentIndex = null;
     pickNextCard();
+  }
+
+  function updateDeckButtons() {
+    els.deckBtns.forEach((btn) => {
+      const active = btn.dataset.deck === state.deckId;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+  }
+
+  async function selectDeck(deckId) {
+    if (!DECK_FILES[deckId]) return;
+    clearCountdown();
+    state.deckId = deckId;
+    localStorage.setItem(DECK_KEY, deckId);
+    updateDeckButtons();
+    state.currentIndex = null;
+
+    try {
+      let data = state.wordCache[deckId];
+      if (!data) {
+        els.statusText.textContent = "読み込み中...";
+        const res = await fetch(DECK_FILES[deckId], { cache: "no-cache" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error("Empty word list");
+        }
+        state.wordCache[deckId] = data;
+      }
+      state.words = data;
+      updateModeButtons();
+      pickNextCard();
+    } catch (err) {
+      els.statusText.textContent = "単語リストの読み込みに失敗しました";
+      console.error(err);
+    }
   }
 
   function applyTheme(theme) {
@@ -314,6 +389,14 @@
   }
 
   function bindEvents() {
+    els.deckBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.deck !== state.deckId) {
+          selectDeck(btn.dataset.deck);
+        }
+      });
+    });
+
     els.modeBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.dataset.mode !== state.mode) {
@@ -341,7 +424,7 @@
 
     els.resetBtn.addEventListener("click", () => {
       state.words.forEach((word) => {
-        delete state.deck[cardKey(state.mode, word)];
+        delete state.deck[cardKey(state.deckId, state.mode, word)];
       });
       saveDeck();
       state.currentIndex = null;
@@ -360,19 +443,8 @@
   async function init() {
     initTheme();
     bindEvents();
-    try {
-      const res = await fetch("./words.json", { cache: "no-cache" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (!Array.isArray(data) || data.length === 0) {
-        throw new Error("Empty word list");
-      }
-      state.words = data;
-      setMode(state.mode);
-    } catch (err) {
-      els.statusText.textContent = "単語リストの読み込みに失敗しました";
-      console.error(err);
-    }
+    updateModeButtons();
+    await selectDeck(state.deckId);
   }
 
   init();
