@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <main class="app">
@@ -68,9 +68,32 @@
         >
           漢字 → ピンイン
         </button>
+        <button
+          id="mode-ja"
+          class="mode-btn"
+          role="tab"
+          aria-selected="false"
+          data-mode="ja-to-zh"
+          type="button"
+        >
+          日 → 中
+        </button>
       </div>
       <div class="status-bar">
         <span id="status-text" class="status-text">読み込み中...</span>
+        <label class="ratio-control" title="復習待ちがあるときの新規単語の出題割合">
+          <span>新規</span>
+          <select id="new-ratio-select" class="ratio-select" aria-label="新規出題割合">
+            <option value="0">0%</option>
+            <option value="0.05">5%</option>
+            <option value="0.1">10%</option>
+            <option value="0.15" selected>15%</option>
+            <option value="0.2">20%</option>
+            <option value="0.25">25%</option>
+            <option value="0.35">35%</option>
+            <option value="0.5">50%</option>
+          </select>
+        </label>
       </div>
       <div class="progress-bar" role="progressbar" aria-label="学習の進捗">
         <div id="progress-mastered" class="progress-seg progress-mastered"></div>
@@ -131,6 +154,6 @@
     </footer>
   </main>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

@@ -3,25 +3,41 @@
   const DECK_KEY = "chinese3Q_selected_deck_v1";
   const MODE_KEY = "chinese3Q_mode_v1";
   const THEME_KEY = "chinese3Q_theme_v1";
+  const NEW_RATIO_KEY = "chinese3Q_new_ratio_v1";
 
   const DECK_FILES = {
     "9th": "./9th.json",
     "3q": "./3q.json",
   };
   const DEFAULT_DECK = "9th";
+  const VALID_MODES = ["pinyin-to-hanzi", "hanzi-to-pinyin", "ja-to-zh"];
 
-  // デック設定（割合などはここを変更）
+  // デック設定
   const MASTER_OK_COUNT = 3; // OK をこの回数達成したら二度と出題しない
-  const NEW_CARD_RATIO = 0.25; // 未出題が残っているときに未出題を出す割合 (1/4)
+  const DEFAULT_NEW_CARD_RATIO = 0.15; // 未出題が残っているときに未出題を出す割合の初期値
 
   const savedDeck = localStorage.getItem(DECK_KEY);
   const initialDeckId = savedDeck && DECK_FILES[savedDeck] ? savedDeck : DEFAULT_DECK;
+
+  const savedMode = localStorage.getItem(MODE_KEY);
+  const initialMode = VALID_MODES.includes(savedMode) ? savedMode : "pinyin-to-hanzi";
+
+  function loadNewCardRatio() {
+    const raw = localStorage.getItem(NEW_RATIO_KEY);
+    if (raw === null) return DEFAULT_NEW_CARD_RATIO;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+      return DEFAULT_NEW_CARD_RATIO;
+    }
+    return parsed;
+  }
 
   const state = {
     words: [],
     wordCache: {},
     deckId: initialDeckId,
-    mode: localStorage.getItem(MODE_KEY) || "pinyin-to-hanzi",
+    mode: initialMode,
+    newCardRatio: loadNewCardRatio(),
     deck: loadDeck(),
     currentIndex: null,
     isFlipped: false,
@@ -32,6 +48,7 @@
     deckBtns: document.querySelectorAll(".deck-btn"),
     modeBtns: document.querySelectorAll(".mode-btn"),
     statusText: document.getElementById("status-text"),
+    newRatioSelect: document.getElementById("new-ratio-select"),
     progressMastered: document.getElementById("progress-mastered"),
     progressLearning: document.getElementById("progress-learning"),
     themeBtn: document.getElementById("theme-btn"),
@@ -184,21 +201,35 @@
     if (state.mode === "pinyin-to-hanzi") {
       els.frontLabel.textContent = "ピンイン";
       els.frontMain.textContent = word.pinyin;
-      els.frontMain.classList.remove("is-hanzi");
+      els.frontMain.classList.remove("is-hanzi", "is-meaning");
 
       els.backQuestion.textContent = word.pinyin;
       els.backPrimary.textContent = word.hanzi;
       els.backPrimary.classList.add("is-hanzi");
       els.backMeaning.textContent = word.meaning;
-    } else {
+      els.backMeaning.classList.remove("is-pinyin");
+    } else if (state.mode === "hanzi-to-pinyin") {
       els.frontLabel.textContent = "漢字";
       els.frontMain.textContent = word.hanzi;
       els.frontMain.classList.add("is-hanzi");
+      els.frontMain.classList.remove("is-meaning");
 
       els.backQuestion.textContent = word.hanzi;
       els.backPrimary.textContent = word.pinyin;
       els.backPrimary.classList.remove("is-hanzi");
       els.backMeaning.textContent = word.meaning;
+      els.backMeaning.classList.remove("is-pinyin");
+    } else {
+      els.frontLabel.textContent = "日本語";
+      els.frontMain.textContent = word.meaning;
+      els.frontMain.classList.remove("is-hanzi");
+      els.frontMain.classList.add("is-meaning");
+
+      els.backQuestion.textContent = word.meaning;
+      els.backPrimary.textContent = word.hanzi;
+      els.backPrimary.classList.add("is-hanzi");
+      els.backMeaning.textContent = word.pinyin;
+      els.backMeaning.classList.add("is-pinyin");
     }
 
     const remainingOk = MASTER_OK_COUNT - cs.okCount;
@@ -279,7 +310,7 @@
     let chosenPool = null;
 
     if (unseen.length > 0 && reviewDue.length > 0) {
-      chosenPool = Math.random() < NEW_CARD_RATIO ? unseen : reviewDue;
+      chosenPool = Math.random() < state.newCardRatio ? unseen : reviewDue;
     } else if (unseen.length > 0) {
       chosenPool = unseen;
     } else if (reviewDue.length > 0) {
@@ -438,10 +469,27 @@
       localStorage.setItem(THEME_KEY, next);
       applyTheme(next);
     });
+
+    els.newRatioSelect.addEventListener("change", () => {
+      const parsed = Number(els.newRatioSelect.value);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
+        state.newCardRatio = parsed;
+        localStorage.setItem(NEW_RATIO_KEY, String(parsed));
+      }
+    });
+  }
+
+  function initNewRatioSelect() {
+    const valStr = String(state.newCardRatio);
+    const hasOption = Array.from(els.newRatioSelect.options).some(
+      (opt) => opt.value === valStr
+    );
+    els.newRatioSelect.value = hasOption ? valStr : String(DEFAULT_NEW_CARD_RATIO);
   }
 
   async function init() {
     initTheme();
+    initNewRatioSelect();
     bindEvents();
     updateModeButtons();
     await selectDeck(state.deckId);
